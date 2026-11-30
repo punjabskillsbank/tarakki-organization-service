@@ -4,10 +4,14 @@ import com.tarakki.common.entity.Organization;
 import com.tarakki.organization.client.MemberClient;
 import com.tarakki.organization.dto.OrganizationDTO;
 import com.tarakki.organization.entity.OrgMember;
+import com.tarakki.organization.entity.Role;
+import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.organization.exceptionhandling.OwnerIdNotFoundException;
 import com.tarakki.organization.repository.OrganizationRepository;
 import com.tarakki.organization.repository.OrgMemberRepository;
+import com.tarakki.organization.repository.RoleRepository;
 import com.tarakki.organization.exceptionhandling.OrganizationNotFoundException;
+import com.tarakki.organization.test_utils.factory.OrgMemberTestDataFactory;
 import com.tarakki.organization.test_utils.factory.OrganizationTestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +55,9 @@ public class OrganizationServiceImplTest {
     @Mock
     private OrgMemberRepository orgMemberRepository;
 
+    @Mock
+    private RoleRepository roleRepository;
+
     @Captor
     private ArgumentCaptor<OrgMember> orgMemberCaptor;
 
@@ -73,7 +80,8 @@ public class OrganizationServiceImplTest {
                 organizationRepository,
                 mapper,
                 memberClient,
-                orgMemberRepository
+                orgMemberRepository,
+                roleRepository
         );
     }
 
@@ -84,6 +92,7 @@ public class OrganizationServiceImplTest {
         OrganizationDTO savedDto = dto.toBuilder().orgId(orgId).build();
 
         OrgMember orgMember = OrganizationTestDataFactory.createOrgMemberEntity(orgId, ownerId);
+        Role ownerRole = OrgMemberTestDataFactory.createRole(OrgMemberRole.ORG_OWNER);
 
         when(memberClient.getMemberById(ownerId)).thenReturn(memberDTO);
         when(mapper.map(any(OrganizationDTO.class), eq(Organization.class)))
@@ -92,6 +101,8 @@ public class OrganizationServiceImplTest {
                 .thenReturn(organization);
         when(mapper.map(any(Organization.class), eq(OrganizationDTO.class)))
                 .thenReturn(savedDto);
+        when(roleRepository.findByRoleName(OrgMemberRole.ORG_OWNER.name()))
+                .thenReturn(Optional.of(ownerRole));
         when(mapper.map(any(OrgMemberDTO.class), eq(OrgMember.class)))
                 .thenReturn(orgMember);
 
@@ -119,7 +130,7 @@ public class OrganizationServiceImplTest {
         assertEquals(orgMember.getOrgId(), savedOrgMember.getOrgId());
         assertEquals(orgMember.getMemberId(), savedOrgMember.getMemberId());
         assertEquals(orgMember.getMemberAccountStatus(), savedOrgMember.getMemberAccountStatus());
-        assertEquals(orgMember.getOrgMemberRole(), savedOrgMember.getOrgMemberRole());
+        assertEquals(orgMember.getRole().getRoleName(), savedOrgMember.getRole().getRoleName());
     }
 
     @Test

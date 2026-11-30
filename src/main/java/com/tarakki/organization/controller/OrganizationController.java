@@ -1,11 +1,13 @@
 package com.tarakki.organization.controller;
 
 import com.tarakki.organization.dto.OrganizationDTO;
+import com.tarakki.organization.enums.OrgPermission;
 import com.tarakki.organization.service.OrganizationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,12 +29,14 @@ public class OrganizationController {
 
     private final OrganizationService organizationService;
 
+    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_CREATE_ORGANIZATION + "')")
     @PostMapping
     public ResponseEntity<OrganizationDTO> createOrganization(@Valid @RequestBody OrganizationDTO organizationRequest) {
         OrganizationDTO savedOrganization = organizationService.createOrganization(organizationRequest);
         return new ResponseEntity<>(savedOrganization, HttpStatus.CREATED);
     }
 
+    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_READ_ORGANIZATION + "')")
     @GetMapping("/{organizationId}")
     public ResponseEntity<OrganizationDTO> getOrganizationById(
             @PathVariable Long organizationId,
@@ -41,6 +45,7 @@ public class OrganizationController {
         return new ResponseEntity<>(organizationDTO, HttpStatus.OK);
     }
 
+    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_READ_ORGANIZATION_MEMBER + "')")
     @GetMapping("/{organizationId}/members/{memberId}/exists")
     public ResponseEntity<Boolean> existsMemberInOrganization(
             @PathVariable Long organizationId,
@@ -49,6 +54,7 @@ public class OrganizationController {
         return new ResponseEntity<>(exists, HttpStatus.OK);
     }
 
+    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_UPDATE_ORGANIZATION + "')")
     @Auditable(eventName = "ORGANIZATION_UPDATED", entityName = "ORGANIZATION", entityClass = Organization.class, entityIdArgSpel = "#organizationId")
     @PatchMapping("/{organizationId}")
     public ResponseEntity<OrganizationDTO> updateOrganization(

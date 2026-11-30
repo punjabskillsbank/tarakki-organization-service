@@ -5,10 +5,13 @@ import com.tarakki.organization.client.MemberClient;
 import com.tarakki.organization.dto.OrgMemberDTO;
 import com.tarakki.organization.dto.OrgMemberUpdateRequest;
 import com.tarakki.organization.entity.OrgMember;
+import com.tarakki.organization.entity.Role;
+import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.organization.exceptionhandling.OrgMemberNotFoundException;
 import com.tarakki.organization.exceptionhandling.OrganizationNotFoundException;
 import com.tarakki.organization.repository.OrgMemberRepository;
 import com.tarakki.organization.repository.OrganizationRepository;
+import com.tarakki.organization.repository.RoleRepository;
 import com.tarakki.organization.service.OrgMemberService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +28,7 @@ public class OrgMemberServiceImpl implements OrgMemberService {
     private final OrgMemberRepository orgMemberRepository;
     private final OrganizationRepository organizationRepository;
     private final MemberClient memberClient;
+    private final RoleRepository roleRepository;
 
     @Override
     @Transactional
@@ -44,10 +48,11 @@ public class OrgMemberServiceImpl implements OrgMemberService {
         orgMemberDto.setMemberId(member.getMemberId());
 
         OrgMember orgMember = modelMapper.map(orgMemberDto, OrgMember.class);
+        orgMember.setRole(resolveRole(orgMemberDto.getOrgMemberRole()));
 
         OrgMember savedOrgMember = orgMemberRepository.save(orgMember);
 
-        return modelMapper.map(savedOrgMember, OrgMemberDTO.class);
+        return toOrgMemberDTO(savedOrgMember);
     }
 
     @Override
@@ -58,7 +63,7 @@ public class OrgMemberServiceImpl implements OrgMemberService {
         List<OrgMember> orgMembers = orgMemberRepository.findByOrgId(orgId);
 
         return orgMembers.stream()
-                .map(orgMember -> modelMapper.map(orgMember, OrgMemberDTO.class))
+                .map(this::toOrgMemberDTO)
                 .toList();
     }
 
@@ -72,7 +77,7 @@ public class OrgMemberServiceImpl implements OrgMemberService {
 
         MemberDTO member = memberClient.getMemberById(orgMember.getMemberId());
 
-        return modelMapper.map(orgMember, OrgMemberDTO.class).toBuilder()
+        return toOrgMemberDTO(orgMember).toBuilder()
                 .email(member.getEmail())
                 .build();
     }
@@ -91,12 +96,25 @@ public class OrgMemberServiceImpl implements OrgMemberService {
         }
 
         if (updateRequest.getOrgMemberRole() != null) {
-            orgMember.setOrgMemberRole(updateRequest.getOrgMemberRole());
+            orgMember.setRole(resolveRole(updateRequest.getOrgMemberRole()));
         }
 
         OrgMember updatedOrgMember = orgMemberRepository.save(orgMember);
 
-        return modelMapper.map(updatedOrgMember, OrgMemberDTO.class);
+        return toOrgMemberDTO(updatedOrgMember);
+    }
+
+    private Role resolveRole(OrgMemberRole role) {
+        return roleRepository.findByRoleName(role.name())
+                .orElseThrow(() -> new IllegalStateException("Role not found: " + role.name()));
+    }
+
+    private OrgMemberDTO toOrgMemberDTO(OrgMember orgMember) {
+        OrgMemberDTO dto = modelMapper.map(orgMember, OrgMemberDTO.class);
+        if (orgMember.getRole() != null) {
+            dto.setOrgMemberRole(OrgMemberRole.valueOf(orgMember.getRole().getRoleName()));
+        }
+        return dto;
     }
 
     @Override

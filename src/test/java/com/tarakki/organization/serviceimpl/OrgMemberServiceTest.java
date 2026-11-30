@@ -6,12 +6,13 @@ import com.tarakki.organization.client.MemberClient;
 import com.tarakki.organization.dto.OrgMemberDTO;
 import com.tarakki.organization.dto.OrgMemberUpdateRequest;
 import com.tarakki.organization.enums.MemberAccountStatus;
-import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.organization.exceptionhandling.OrgMemberNotFoundException;
 import com.tarakki.organization.exceptionhandling.OrganizationNotFoundException;
 import com.tarakki.organization.entity.OrgMember;
+import com.tarakki.organization.entity.Role;
 import com.tarakki.organization.repository.OrgMemberRepository;
 import com.tarakki.organization.repository.OrganizationRepository;
+import com.tarakki.organization.repository.RoleRepository;
 import com.tarakki.organization.test_utils.factory.OrgMemberTestDataFactory;
 import com.tarakki.organization.test_utils.factory.OrganizationTestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +51,9 @@ public class OrgMemberServiceTest {
     @Mock
     private MemberClient memberClient;
 
+    @Mock
+    private RoleRepository roleRepository;
+
     private OrgMember orgMember;
     private OrgMemberDTO orgMemberDto;
     private MemberDTO member;
@@ -84,6 +88,9 @@ public class OrgMemberServiceTest {
 
         when(mapper.map(any(OrgMemberDTO.class), eq(OrgMember.class)))
                 .thenReturn(orgMember);
+
+        when(roleRepository.findByRoleName(orgMemberDto.getOrgMemberRole().name()))
+                .thenReturn(Optional.of(OrgMemberTestDataFactory.createRole(orgMemberDto.getOrgMemberRole())));
 
         when(orgMemberRepository.save(any(OrgMember.class)))
                 .thenReturn(orgMember);
@@ -128,6 +135,9 @@ public class OrgMemberServiceTest {
 
         when(mapper.map(any(OrgMemberDTO.class), eq(OrgMember.class)))
                 .thenReturn(orgMember);
+
+        when(roleRepository.findByRoleName(orgMemberDto.getOrgMemberRole().name()))
+                .thenReturn(Optional.of(OrgMemberTestDataFactory.createRole(orgMemberDto.getOrgMemberRole())));
 
         when(orgMemberRepository.save(any(OrgMember.class)))
                 .thenReturn(orgMember);
@@ -328,6 +338,9 @@ public class OrgMemberServiceTest {
         when(orgMemberRepository.findByOrgMemberIdAndOrgId(orgMemberId, orgId))
                 .thenReturn(Optional.of(orgMember));
 
+        when(roleRepository.findByRoleName(updateRequest.getOrgMemberRole().name()))
+                .thenReturn(Optional.of(OrgMemberTestDataFactory.createRole(updateRequest.getOrgMemberRole())));
+
         when(orgMemberRepository.save(orgMember))
                 .thenReturn(orgMember);
 
@@ -339,7 +352,7 @@ public class OrgMemberServiceTest {
         assertNotNull(result);
         assertEquals(orgMemberDto, result);
         assertEquals(updateRequest.getMemberAccountStatus(), orgMember.getMemberAccountStatus());
-        assertEquals(updateRequest.getOrgMemberRole(), orgMember.getOrgMemberRole());
+        assertEquals(updateRequest.getOrgMemberRole().name(), orgMember.getRole().getRoleName());
 
         verify(organizationRepository).findById(orgId);
         verify(orgMemberRepository).findByOrgMemberIdAndOrgId(orgMemberId, orgId);
@@ -354,7 +367,7 @@ public class OrgMemberServiceTest {
         Long orgMemberId = orgMember.getOrgMemberId();
         OrgMemberUpdateRequest updateRequest = new OrgMemberUpdateRequest();
         MemberAccountStatus originalStatus = orgMember.getMemberAccountStatus();
-        OrgMemberRole originalRole = orgMember.getOrgMemberRole();
+        Role originalRole = orgMember.getRole();
 
         when(organizationRepository.findById(orgId))
                 .thenReturn(Optional.of(organization));
@@ -372,7 +385,7 @@ public class OrgMemberServiceTest {
 
         assertNotNull(result);
         assertEquals(originalStatus, orgMember.getMemberAccountStatus());
-        assertEquals(originalRole, orgMember.getOrgMemberRole());
+        assertEquals(originalRole, orgMember.getRole());
 
         verify(organizationRepository).findById(orgId);
         verify(orgMemberRepository).findByOrgMemberIdAndOrgId(orgMemberId, orgId);
