@@ -1,8 +1,8 @@
 package com.tarakki.organization.security;
 
+import com.tarakki.common.entity.Permission;
+import com.tarakki.common.entity.Role;
 import com.tarakki.organization.entity.OrgMember;
-import com.tarakki.organization.entity.Permission;
-import com.tarakki.organization.entity.Role;
 import com.tarakki.organization.enums.MemberAccountStatus;
 import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.organization.repository.OrgMemberRepository;

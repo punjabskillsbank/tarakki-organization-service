@@ -1,5 +1,6 @@
 package com.tarakki.organization.entity;
 
+import com.tarakki.common.entity.Role;
 import com.tarakki.organization.enums.MemberAccountStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;

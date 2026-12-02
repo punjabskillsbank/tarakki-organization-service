@@ -1,6 +1,6 @@
 package com.tarakki.organization.repository;
 
-import com.tarakki.organization.entity.Role;
+import com.tarakki.common.entity.Role;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 

@@ -4,13 +4,14 @@ import com.tarakki.organization.dto.OrgMemberDTO;
 import com.tarakki.organization.enums.MemberAccountStatus;
 import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.common.entity.Organization;
+import com.tarakki.common.entity.Role;
 import com.tarakki.organization.client.MemberClient;
 import com.tarakki.organization.dto.OrganizationDTO;
 import com.tarakki.organization.entity.OrgMember;
-import com.tarakki.organization.entity.Role;
 import com.tarakki.organization.exceptionhandling.MemberNotInOrganizationException;
 import com.tarakki.organization.exceptionhandling.OrganizationNotFoundException;
 import com.tarakki.organization.exceptionhandling.OwnerIdNotFoundException;
+import com.tarakki.organization.exceptionhandling.RoleNotFoundException;
 import com.tarakki.organization.repository.OrganizationRepository;
 import com.tarakki.organization.repository.OrgMemberRepository;
 import com.tarakki.organization.repository.RoleRepository;
@@ -50,7 +51,7 @@ public class OrganizationServiceImpl implements OrganizationService {
 
     private void saveOrgMember(Long orgId, UUID memberId) {
         Role ownerRole = roleRepository.findByRoleName(OrgMemberRole.ORG_OWNER.name())
-                .orElseThrow(() -> new IllegalStateException("Role not found: " + OrgMemberRole.ORG_OWNER.name()));
+                .orElseThrow(() -> new RoleNotFoundException(OrgMemberRole.ORG_OWNER.name()));
         OrgMemberDTO orgMemberDTO = OrgMemberDTO.builder()
                 .orgId(orgId)
                 .memberId(memberId)

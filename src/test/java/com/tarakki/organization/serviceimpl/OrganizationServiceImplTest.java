@@ -1,10 +1,10 @@
 package com.tarakki.organization.serviceimpl;
 
 import com.tarakki.common.entity.Organization;
+import com.tarakki.common.entity.Role;
 import com.tarakki.organization.client.MemberClient;
 import com.tarakki.organization.dto.OrganizationDTO;
 import com.tarakki.organization.entity.OrgMember;
-import com.tarakki.organization.entity.Role;
 import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.organization.exceptionhandling.OwnerIdNotFoundException;
 import com.tarakki.organization.repository.OrganizationRepository;

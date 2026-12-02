@@ -2,14 +2,15 @@ package com.tarakki.organization.serviceimpl;
 
 import com.tarakki.common.dto.MemberDTO;
 import com.tarakki.common.entity.Organization;
+import com.tarakki.common.entity.Role;
 import com.tarakki.organization.client.MemberClient;
 import com.tarakki.organization.dto.OrgMemberDTO;
 import com.tarakki.organization.dto.OrgMemberUpdateRequest;
 import com.tarakki.organization.enums.MemberAccountStatus;
 import com.tarakki.organization.exceptionhandling.OrgMemberNotFoundException;
 import com.tarakki.organization.exceptionhandling.OrganizationNotFoundException;
+import com.tarakki.organization.exceptionhandling.RoleNotFoundException;
 import com.tarakki.organization.entity.OrgMember;
-import com.tarakki.organization.entity.Role;
 import com.tarakki.organization.repository.OrgMemberRepository;
 import com.tarakki.organization.repository.OrganizationRepository;
 import com.tarakki.organization.repository.RoleRepository;
@@ -435,6 +436,23 @@ public class OrgMemberServiceTest {
         verify(orgMemberRepository).findByOrgMemberIdAndOrgId(orgMemberId, orgId);
         verify(orgMemberRepository, never()).save(any(OrgMember.class));
         verify(mapper, never()).map(any(), any());
+    }
+
+    @Test
+    void updateOrgMember_shouldThrowRoleNotFoundExceptionWhenRoleDoesNotExist() {
+        Long orgId = organization.getOrgId();
+        Long orgMemberId = orgMember.getOrgMemberId();
+        OrgMemberUpdateRequest updateRequest = OrgMemberTestDataFactory.createOrgMemberUpdateRequest();
+
+        when(organizationRepository.findById(orgId)).thenReturn(Optional.of(organization));
+        when(orgMemberRepository.findByOrgMemberIdAndOrgId(orgMemberId, orgId)).thenReturn(Optional.of(orgMember));
+        when(roleRepository.findByRoleName(updateRequest.getOrgMemberRole().name())).thenReturn(Optional.empty());
+
+        RoleNotFoundException exception = assertThrows(RoleNotFoundException.class,
+                () -> orgMemberService.updateOrgMember(orgMemberId, orgId, updateRequest));
+
+        assertEquals("Role not found: " + updateRequest.getOrgMemberRole().name(), exception.getMessage());
+        verify(orgMemberRepository, never()).save(any(OrgMember.class));
     }
 
     @Test

@@ -1,9 +1,9 @@
 package com.tarakki.organization.test_utils.factory;
 
+import com.tarakki.common.entity.Role;
 import com.tarakki.organization.dto.OrgMemberDTO;
 import com.tarakki.organization.dto.OrgMemberUpdateRequest;
 import com.tarakki.organization.entity.OrgMember;
-import com.tarakki.organization.entity.Role;
 import com.tarakki.organization.enums.OrgMemberRole;
 
 import java.time.LocalDateTime;

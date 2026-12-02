@@ -4,11 +4,12 @@ import com.tarakki.common.dto.MemberDTO;
 import com.tarakki.organization.client.MemberClient;
 import com.tarakki.organization.dto.OrgMemberDTO;
 import com.tarakki.organization.dto.OrgMemberUpdateRequest;
+import com.tarakki.common.entity.Role;
 import com.tarakki.organization.entity.OrgMember;
-import com.tarakki.organization.entity.Role;
 import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.organization.exceptionhandling.OrgMemberNotFoundException;
 import com.tarakki.organization.exceptionhandling.OrganizationNotFoundException;
+import com.tarakki.organization.exceptionhandling.RoleNotFoundException;
 import com.tarakki.organization.repository.OrgMemberRepository;
 import com.tarakki.organization.repository.OrganizationRepository;
 import com.tarakki.organization.repository.RoleRepository;
@@ -106,7 +107,7 @@ public class OrgMemberServiceImpl implements OrgMemberService {
 
     private Role resolveRole(OrgMemberRole role) {
         return roleRepository.findByRoleName(role.name())
-                .orElseThrow(() -> new IllegalStateException("Role not found: " + role.name()));
+                .orElseThrow(() -> new RoleNotFoundException(role.name()));
     }
 
     private OrgMemberDTO toOrgMemberDTO(OrgMember orgMember) {
