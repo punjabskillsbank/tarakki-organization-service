@@ -1,8 +1,17 @@
 package com.tarakki.organization.config;
 
+import com.tarakki.common.entity.Permission;
+import com.tarakki.common.entity.Role;
 import com.tarakki.organization.controller.OrganizationController;
+import com.tarakki.organization.enums.MemberAccountStatus;
+import com.tarakki.organization.enums.OrgMemberRole;
+import com.tarakki.organization.enums.OrgPermission;
+import com.tarakki.organization.repository.OrgMemberRepository;
+import com.tarakki.organization.repository.OrganizationRepository;
+import com.tarakki.organization.repository.RoleRepository;
 import com.tarakki.organization.service.OrganizationService;
 import com.tarakki.organization.test_utils.factory.JwtTestDataFactory;
+import com.tarakki.organization.test_utils.factory.OrgMemberTestDataFactory;
 import com.tarakki.organization.test_utils.factory.OrganizationTestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +28,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.mockito.Mockito.verify;
@@ -57,6 +69,15 @@ class SecurityConfigWebMvcTest {
     @MockitoBean
     private OrganizationService organizationService;
 
+    @MockitoBean
+    private OrganizationRepository organizationRepository;
+
+    @MockitoBean
+    private OrgMemberRepository orgMemberRepository;
+
+    @MockitoBean
+    private RoleRepository roleRepository;
+
     private MockMvc mockMvc;
     private Long orgId;
     private UUID memberId;
@@ -74,7 +95,21 @@ class SecurityConfigWebMvcTest {
     }
 
     @Test
-    void shouldAllowRequestWithValidToken() throws Exception {
+    void shouldAllowRequestWithValidTokenAndPermission() throws Exception {
+        Role memberRole = OrgMemberTestDataFactory.createRole(OrgMemberRole.ORG_MEMBER);
+        memberRole.setPermissions(Set.of(
+                Permission.builder()
+                        .permissionId(10L)
+                        .permissionName(OrgPermission.Names.CAN_READ_ORGANIZATION_MEMBER)
+                        .build()
+        ));
+
+        when(orgMemberRepository.findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED))
+                .thenReturn(List.of(OrganizationTestDataFactory.createOrgMemberEntity(orgId, memberId).toBuilder()
+                        .role(memberRole)
+                        .build()));
+        when(roleRepository.findWithPermissionsByRoleName(OrgMemberRole.ORG_MEMBER.name()))
+                .thenReturn(Optional.of(memberRole));
         when(organizationService.existsMemberInOrganization(orgId, memberId)).thenReturn(true);
 
         mockMvc.perform(get(protectedUrl)
@@ -83,6 +118,19 @@ class SecurityConfigWebMvcTest {
                 .andExpect(jsonPath("$").value(true));
 
         verify(organizationService).existsMemberInOrganization(orgId, memberId);
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenMemberLacksRequiredPermission() throws Exception {
+        when(orgMemberRepository.findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED))
+                .thenReturn(List.of());
+        when(organizationRepository.existsByOwnerId(memberId)).thenReturn(false);
+
+        mockMvc.perform(get(protectedUrl)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(JwtTestDataFactory.createValidToken(memberId))))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(organizationService);
     }
 
     @Test

@@ -1,10 +1,13 @@
 package com.tarakki.organization.config;
 
+import com.tarakki.organization.repository.OrgMemberRepository;
+import com.tarakki.organization.repository.OrganizationRepository;
+import com.tarakki.organization.repository.RoleRepository;
+import com.tarakki.organization.security.RbacJwtAuthenticationConverter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -33,7 +36,17 @@ public class SecurityConfig {
     private String allowedOrigins;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public RbacJwtAuthenticationConverter rbacJwtAuthenticationConverter(
+            OrganizationRepository organizationRepository,
+            OrgMemberRepository orgMemberRepository,
+            RoleRepository roleRepository) {
+        return new RbacJwtAuthenticationConverter(organizationRepository, orgMemberRepository, roleRepository);
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            RbacJwtAuthenticationConverter rbacJwtAuthenticationConverter) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -43,7 +56,7 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint(authenticationEntryPoint())
-                        .jwt(Customizer.withDefaults()));
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(rbacJwtAuthenticationConverter)));
 
         return http.build();
     }
