@@ -4,6 +4,7 @@ import com.tarakki.organization.dto.OrgMemberDTO;
 import com.tarakki.organization.enums.MemberAccountStatus;
 import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.common.entity.Organization;
+import com.tarakki.common.config.MapperConfig;
 import com.tarakki.organization.client.MemberClient;
 import com.tarakki.organization.dto.OrganizationDTO;
 import com.tarakki.organization.entity.OrgMember;
