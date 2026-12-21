@@ -1,9 +1,8 @@
 package com.tarakki.organization.config;
 
-import com.tarakki.organization.repository.OrgMemberRepository;
-import com.tarakki.organization.repository.OrganizationRepository;
 import com.tarakki.organization.repository.RoleRepository;
 import com.tarakki.organization.security.RbacJwtAuthenticationConverter;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,6 +15,7 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -36,11 +36,8 @@ public class SecurityConfig {
     private String allowedOrigins;
 
     @Bean
-    public RbacJwtAuthenticationConverter rbacJwtAuthenticationConverter(
-            OrganizationRepository organizationRepository,
-            OrgMemberRepository orgMemberRepository,
-            RoleRepository roleRepository) {
-        return new RbacJwtAuthenticationConverter(organizationRepository, orgMemberRepository, roleRepository);
+    public RbacJwtAuthenticationConverter rbacJwtAuthenticationConverter(RoleRepository roleRepository) {
+        return new RbacJwtAuthenticationConverter(roleRepository);
     }
 
     @Bean
@@ -54,8 +51,11 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated())
+                .exceptionHandling(exception -> exception
+                        .accessDeniedHandler(accessDeniedHandler()))
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint(authenticationEntryPoint())
+                        .accessDeniedHandler(accessDeniedHandler())
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(rbacJwtAuthenticationConverter)));
 
         return http.build();
@@ -75,6 +75,14 @@ public class SecurityConfig {
             bearerEntryPoint.commence(request, response, authException);
             response.setContentType(MediaType.TEXT_PLAIN_VALUE);
             response.getWriter().write("Authentication required");
+        };
+    }
+
+    private AccessDeniedHandler accessDeniedHandler() {
+        return (request, response, accessDeniedException) -> {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType(MediaType.TEXT_PLAIN_VALUE);
+            response.getWriter().write("Access denied");
         };
     }
 

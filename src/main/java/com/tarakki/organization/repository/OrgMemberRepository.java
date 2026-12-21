@@ -16,5 +16,10 @@ public interface OrgMemberRepository extends JpaRepository<OrgMember, Long> {
 
     List<OrgMember> findByMemberIdAndMemberAccountStatus(UUID memberId, MemberAccountStatus memberAccountStatus);
 
+    Optional<OrgMember> findByOrgIdAndMemberIdAndMemberAccountStatus(
+            Long orgId,
+            UUID memberId,
+            MemberAccountStatus memberAccountStatus);
+
     void deleteOrgMemberByOrgMemberId(Long orgMemberId ,Long orgId);
 }

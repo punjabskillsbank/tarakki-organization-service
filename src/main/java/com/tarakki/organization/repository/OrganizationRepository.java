@@ -51,4 +51,6 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
     boolean existsMemberInOrganization(@Param("orgId") Long orgId, @Param("memberId") UUID memberId);
 
     boolean existsByOwnerId(UUID ownerId);
+
+    boolean existsByOrgIdAndOwnerId(Long orgId, UUID ownerId);
 }

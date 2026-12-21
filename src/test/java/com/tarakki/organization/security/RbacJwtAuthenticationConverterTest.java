@@ -2,12 +2,8 @@ package com.tarakki.organization.security;
 
 import com.tarakki.common.entity.Permission;
 import com.tarakki.common.entity.Role;
-import com.tarakki.organization.entity.OrgMember;
-import com.tarakki.organization.enums.MemberAccountStatus;
 import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.organization.enums.OrgPermission;
-import com.tarakki.organization.repository.OrgMemberRepository;
-import com.tarakki.organization.repository.OrganizationRepository;
 import com.tarakki.organization.repository.RoleRepository;
 import com.tarakki.organization.test_utils.factory.OrgMemberTestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,7 +16,6 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -35,12 +30,6 @@ import static org.mockito.Mockito.when;
 class RbacJwtAuthenticationConverterTest {
 
     @Mock
-    private OrganizationRepository organizationRepository;
-
-    @Mock
-    private OrgMemberRepository orgMemberRepository;
-
-    @Mock
     private RoleRepository roleRepository;
 
     private RbacJwtAuthenticationConverter converter;
@@ -48,107 +37,39 @@ class RbacJwtAuthenticationConverterTest {
 
     @BeforeEach
     void setUp() {
-        converter = new RbacJwtAuthenticationConverter(organizationRepository, orgMemberRepository, roleRepository);
+        converter = new RbacJwtAuthenticationConverter(roleRepository);
         memberId = UUID.randomUUID();
     }
 
     @Test
-    void convert_shouldAssignOrgOwnerRoleAndSeededPermissionsWhenMemberOwnsOrganization() {
-        Role ownerRole = roleWithPermissions(
-                OrgMemberRole.ORG_OWNER,
-                OrgPermission.Names.CAN_CREATE_ORGANIZATION,
-                OrgPermission.Names.CAN_UPDATE_ORGANIZATION
-        );
-
-        when(orgMemberRepository.findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED))
-                .thenReturn(List.of());
-        when(organizationRepository.existsByOwnerId(memberId)).thenReturn(true);
-        when(roleRepository.findWithPermissionsByRoleName(OrgMemberRole.ORG_OWNER.name()))
-                .thenReturn(Optional.of(ownerRole));
-
-        AbstractAuthenticationToken token = converter.convert(jwt(memberId.toString(), null));
-        Set<String> authorities = authorityNames(token);
-
-        assertTrue(authorities.contains("ROLE_ORG_OWNER"));
-        assertTrue(authorities.contains(OrgPermission.Names.CAN_CREATE_ORGANIZATION));
-        assertTrue(authorities.contains(OrgPermission.Names.CAN_UPDATE_ORGANIZATION));
-    }
-
-    @Test
-    void convert_shouldAssignOrgAdminRoleAndSeededPermissionsWhenAcceptedAdminMember() {
-        Role adminRole = roleWithPermissions(
-                OrgMemberRole.ORG_ADMIN,
-                OrgPermission.Names.CAN_INVITE_ORGANIZATION_MEMBER,
-                OrgPermission.Names.CAN_LIST_ORGANIZATION_MEMBER
-        );
-
-        when(orgMemberRepository.findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED))
-                .thenReturn(List.of(OrgMember.builder().memberId(memberId).role(adminRole).build()));
-        when(organizationRepository.existsByOwnerId(memberId)).thenReturn(false);
-        when(roleRepository.findWithPermissionsByRoleName(OrgMemberRole.ORG_ADMIN.name()))
-                .thenReturn(Optional.of(adminRole));
-
-        AbstractAuthenticationToken token = converter.convert(jwt(memberId.toString(), null));
-        Set<String> authorities = authorityNames(token);
-
-        assertTrue(authorities.contains("ROLE_ORG_ADMIN"));
-        assertTrue(authorities.contains(OrgPermission.Names.CAN_INVITE_ORGANIZATION_MEMBER));
-        assertTrue(authorities.contains(OrgPermission.Names.CAN_LIST_ORGANIZATION_MEMBER));
-    }
-
-    @Test
-    void convert_shouldAssignOrgMemberRoleAndSeededPermissionsWhenAcceptedMember() {
-        Role memberRole = roleWithPermissions(
-                OrgMemberRole.ORG_MEMBER,
-                OrgPermission.Names.CAN_READ_ORGANIZATION,
-                OrgPermission.Names.CAN_READ_ORGANIZATION_MEMBER
-        );
-
-        when(orgMemberRepository.findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED))
-                .thenReturn(List.of(OrgMember.builder().memberId(memberId).role(memberRole).build()));
-        when(organizationRepository.existsByOwnerId(memberId)).thenReturn(false);
-        when(roleRepository.findWithPermissionsByRoleName(OrgMemberRole.ORG_MEMBER.name()))
-                .thenReturn(Optional.of(memberRole));
-
-        AbstractAuthenticationToken token = converter.convert(jwt(memberId.toString(), null));
-        Set<String> authorities = authorityNames(token);
-
-        assertTrue(authorities.contains("ROLE_ORG_MEMBER"));
-        assertTrue(authorities.contains(OrgPermission.Names.CAN_READ_ORGANIZATION));
-        assertTrue(authorities.contains(OrgPermission.Names.CAN_READ_ORGANIZATION_MEMBER));
-    }
-
-    @Test
-    void convert_shouldAssignPlatformAdminRoleWhenRoleClaimIsPlatformAdmin() {
+    void convert_shouldAssignPlatformAdminRoleAndPermissionsWhenRoleClaimIsPlatformAdmin() {
         Role platformAdminRole = roleWithPermissions(
                 OrgMemberRole.PLATFORM_ADMIN,
-                OrgPermission.Names.CAN_OVERVIEW_ORGANIZATION_ADMIN
+                OrgPermission.Names.CAN_OVERVIEW_ORGANIZATION_ADMIN,
+                OrgPermission.Names.CAN_READ_ORGANIZATION
         );
 
-        when(orgMemberRepository.findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED))
-                .thenReturn(List.of());
         when(roleRepository.findWithPermissionsByRoleName(OrgMemberRole.PLATFORM_ADMIN.name()))
                 .thenReturn(Optional.of(platformAdminRole));
 
         AbstractAuthenticationToken token = converter.convert(jwt(memberId.toString(), "PLATFORM_ADMIN"));
         Set<String> authorities = authorityNames(token);
 
+        assertEquals(memberId.toString(), token.getName());
         assertTrue(authorities.contains("ROLE_PLATFORM_ADMIN"));
         assertTrue(authorities.contains(OrgPermission.Names.CAN_OVERVIEW_ORGANIZATION_ADMIN));
+        assertTrue(authorities.contains(OrgPermission.Names.CAN_READ_ORGANIZATION));
     }
 
     @Test
-    void convert_shouldReturnEmptyAuthoritiesWhenMemberHasNoRoleOrInvalidSubject() {
-        when(orgMemberRepository.findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED))
-                .thenReturn(List.of());
-        when(organizationRepository.existsByOwnerId(memberId)).thenReturn(false);
+    void convert_shouldNotFlattenOrgRolesIntoJwtAuthoritiesWhenNotPlatformAdmin() {
+        AbstractAuthenticationToken tokenWithoutClaim = converter.convert(jwt(memberId.toString(), null));
+        assertEquals(memberId.toString(), tokenWithoutClaim.getName());
+        assertTrue(tokenWithoutClaim.getAuthorities().isEmpty());
 
-        AbstractAuthenticationToken noRoleToken = converter.convert(jwt(memberId.toString(), null));
-        assertTrue(noRoleToken.getAuthorities().isEmpty());
+        AbstractAuthenticationToken tokenWithOrgClaim = converter.convert(jwt(memberId.toString(), "ORG_OWNER"));
+        assertTrue(tokenWithOrgClaim.getAuthorities().isEmpty());
 
-        AbstractAuthenticationToken invalidSubjectToken = converter.convert(jwt("not-a-uuid", null));
-        assertEquals("not-a-uuid", invalidSubjectToken.getName());
-        assertTrue(invalidSubjectToken.getAuthorities().isEmpty());
         verifyNoInteractions(roleRepository);
     }
 

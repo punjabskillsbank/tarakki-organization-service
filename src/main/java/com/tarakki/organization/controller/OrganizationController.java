@@ -29,14 +29,14 @@ public class OrganizationController {
 
     private final OrganizationService organizationService;
 
-    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_CREATE_ORGANIZATION + "')")
+    @PreAuthorize("@access.canCreateOrganization()")
     @PostMapping
     public ResponseEntity<OrganizationDTO> createOrganization(@Valid @RequestBody OrganizationDTO organizationRequest) {
         OrganizationDTO savedOrganization = organizationService.createOrganization(organizationRequest);
         return new ResponseEntity<>(savedOrganization, HttpStatus.CREATED);
     }
 
-    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_READ_ORGANIZATION + "')")
+    @PreAuthorize("@access.hasOrgPermission(#organizationId, '" + OrgPermission.Names.CAN_READ_ORGANIZATION + "')")
     @GetMapping("/{organizationId}")
     public ResponseEntity<OrganizationDTO> getOrganizationById(
             @PathVariable Long organizationId,
@@ -45,7 +45,7 @@ public class OrganizationController {
         return new ResponseEntity<>(organizationDTO, HttpStatus.OK);
     }
 
-    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_READ_ORGANIZATION_MEMBER + "')")
+    @PreAuthorize("@access.hasOrgPermission(#organizationId, '" + OrgPermission.Names.CAN_READ_ORGANIZATION_MEMBER + "')")
     @GetMapping("/{organizationId}/members/{memberId}/exists")
     public ResponseEntity<Boolean> existsMemberInOrganization(
             @PathVariable Long organizationId,
@@ -54,7 +54,7 @@ public class OrganizationController {
         return new ResponseEntity<>(exists, HttpStatus.OK);
     }
 
-    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_UPDATE_ORGANIZATION + "')")
+    @PreAuthorize("@access.hasOrgPermission(#organizationId, '" + OrgPermission.Names.CAN_UPDATE_ORGANIZATION + "')")
     @Auditable(eventName = "ORGANIZATION_UPDATED", entityName = "ORGANIZATION", entityClass = Organization.class, entityIdArgSpel = "#organizationId")
     @PatchMapping("/{organizationId}")
     public ResponseEntity<OrganizationDTO> updateOrganization(

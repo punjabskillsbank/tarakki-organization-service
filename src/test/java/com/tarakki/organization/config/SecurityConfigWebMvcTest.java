@@ -9,6 +9,7 @@ import com.tarakki.organization.enums.OrgPermission;
 import com.tarakki.organization.repository.OrgMemberRepository;
 import com.tarakki.organization.repository.OrganizationRepository;
 import com.tarakki.organization.repository.RoleRepository;
+import com.tarakki.organization.security.OrgAccessEvaluator;
 import com.tarakki.organization.service.OrganizationService;
 import com.tarakki.organization.test_utils.factory.JwtTestDataFactory;
 import com.tarakki.organization.test_utils.factory.OrgMemberTestDataFactory;
@@ -45,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(OrganizationController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, OrgAccessEvaluator.class})
 @TestPropertySource(properties = {
         "jwt.secret=" + JwtTestDataFactory.SECRET,
         "cors.allowed-origins=" + SecurityConfigWebMvcTest.ALLOWED_ORIGIN
@@ -55,6 +56,7 @@ class SecurityConfigWebMvcTest {
     static final String ALLOWED_ORIGIN = "http://localhost:5173";
 
     private static final String UNAUTHENTICATED_BODY = "Authentication required";
+    private static final String ACCESS_DENIED_BODY = "Access denied";
 
     // The Boot 4 WebMvc slice does not auto-configure Spring Security, so switch it on and
     // put the real filter chain in front of MockMvc explicitly.
@@ -104,8 +106,9 @@ class SecurityConfigWebMvcTest {
                         .build()
         ));
 
-        when(orgMemberRepository.findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED))
-                .thenReturn(List.of(OrganizationTestDataFactory.createOrgMemberEntity(orgId, memberId).toBuilder()
+        when(organizationRepository.existsByOrgIdAndOwnerId(orgId, memberId)).thenReturn(false);
+        when(orgMemberRepository.findByOrgIdAndMemberIdAndMemberAccountStatus(orgId, memberId, MemberAccountStatus.ACCEPTED))
+                .thenReturn(Optional.of(OrganizationTestDataFactory.createOrgMemberEntity(orgId, memberId).toBuilder()
                         .role(memberRole)
                         .build()));
         when(roleRepository.findWithPermissionsByRoleName(OrgMemberRole.ORG_MEMBER.name()))
@@ -121,14 +124,15 @@ class SecurityConfigWebMvcTest {
     }
 
     @Test
-    void shouldReturnForbiddenWhenMemberLacksRequiredPermission() throws Exception {
-        when(orgMemberRepository.findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED))
-                .thenReturn(List.of());
-        when(organizationRepository.existsByOwnerId(memberId)).thenReturn(false);
+    void shouldReturnForbiddenWithAccessDeniedBodyWhenMemberLacksRequiredPermission() throws Exception {
+        when(organizationRepository.existsByOrgIdAndOwnerId(orgId, memberId)).thenReturn(false);
+        when(orgMemberRepository.findByOrgIdAndMemberIdAndMemberAccountStatus(orgId, memberId, MemberAccountStatus.ACCEPTED))
+                .thenReturn(Optional.empty());
 
         mockMvc.perform(get(protectedUrl)
                         .header(HttpHeaders.AUTHORIZATION, bearer(JwtTestDataFactory.createValidToken(memberId))))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(ACCESS_DENIED_BODY));
 
         verifyNoInteractions(organizationService);
     }

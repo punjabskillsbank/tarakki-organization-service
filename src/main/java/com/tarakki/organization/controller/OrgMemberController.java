@@ -22,7 +22,7 @@ public class OrgMemberController {
 
     private final OrgMemberService orgMemberService;
 
-    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_INVITE_ORGANIZATION_MEMBER + "')")
+    @PreAuthorize("@access.hasOrgPermission(#orgId, '" + OrgPermission.Names.CAN_INVITE_ORGANIZATION_MEMBER + "')")
     @PostMapping
     public ResponseEntity<OrgMemberDTO> addMemberToOrg(@Valid @RequestBody OrgMemberDTO orgMemberDto,
             @PathVariable Long orgId) {
@@ -33,7 +33,7 @@ public class OrgMemberController {
 
     }
 
-    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_LIST_ORGANIZATION_MEMBER + "')")
+    @PreAuthorize("@access.hasOrgPermission(#orgId, '" + OrgPermission.Names.CAN_LIST_ORGANIZATION_MEMBER + "')")
     @GetMapping
     public ResponseEntity<List<OrgMemberDTO>> getMembersByOrgId(@PathVariable Long orgId) {
 
@@ -43,7 +43,7 @@ public class OrgMemberController {
 
     }
 
-    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_READ_ORGANIZATION_MEMBER + "')")
+    @PreAuthorize("@access.hasOrgPermission(#orgId, '" + OrgPermission.Names.CAN_READ_ORGANIZATION_MEMBER + "')")
     @GetMapping("/{orgMemberId}")
     public ResponseEntity<OrgMemberDTO> getOrgMemberById(@PathVariable Long orgId, @PathVariable Long orgMemberId) {
 
@@ -53,7 +53,7 @@ public class OrgMemberController {
 
     }
 
-    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_UPDATE_ORGANIZATION_MEMBER + "')")
+    @PreAuthorize("@access.hasOrgPermission(#orgId, '" + OrgPermission.Names.CAN_UPDATE_ORGANIZATION_MEMBER + "')")
     @Auditable(eventName = "ORG_MEMBER_UPDATED", entityName = "ORG_MEMBER", entityClass = OrgMember.class, entityIdArgSpel = "#orgMemberId")
     @PatchMapping("/{orgMemberId}")
     public ResponseEntity<OrgMemberDTO> updateOrgMember(@PathVariable Long orgMemberId, @PathVariable Long orgId,
@@ -64,7 +64,7 @@ public class OrgMemberController {
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
-    @PreAuthorize("hasAuthority('" + OrgPermission.Names.CAN_REMOVE_ORGANIZATION_MEMBER + "')")
+    @PreAuthorize("@access.hasOrgPermission(#orgId, '" + OrgPermission.Names.CAN_REMOVE_ORGANIZATION_MEMBER + "')")
     @Auditable(eventName = "ORG_MEMBER_DELETED", entityName = "ORG_MEMBER", entityClass = OrgMember.class, entityIdArgSpel = "#orgMemberId")
     @DeleteMapping("/{orgMemberId}")
     public ResponseEntity<Void> deleteOrgMember(@PathVariable Long orgMemberId, @PathVariable Long orgId) {
