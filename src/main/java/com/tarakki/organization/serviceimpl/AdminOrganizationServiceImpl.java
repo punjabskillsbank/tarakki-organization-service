@@ -1,6 +1,7 @@
 package com.tarakki.organization.serviceimpl;
 
 import com.tarakki.common.dto.MemberDTO;
+import com.tarakki.common.config.MapperConfig;
 import com.tarakki.organization.dto.AdminOrganizationDTO;
 import com.tarakki.organization.client.MemberClient;
 import com.tarakki.organization.repository.OrganizationRepository;
