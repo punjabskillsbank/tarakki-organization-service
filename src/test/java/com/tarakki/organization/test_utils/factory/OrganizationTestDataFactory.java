@@ -78,7 +78,7 @@ public class OrganizationTestDataFactory {
                 .orgId(orgId)
                 .memberId(memberId)
                 .memberAccountStatus(MemberAccountStatus.ACCEPTED)
-                .orgMemberRole(OrgMemberRole.ORG_ADMIN)
+                .role(OrgMemberTestDataFactory.createRole(OrgMemberRole.ORG_OWNER))
                 .build();
     }
 

@@ -1,7 +1,7 @@
 package com.tarakki.organization.entity;
 
+import com.tarakki.common.entity.Role;
 import com.tarakki.organization.enums.MemberAccountStatus;
-import com.tarakki.organization.enums.OrgMemberRole;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -41,10 +41,9 @@ public class OrgMember {
     @Column(name = "status", columnDefinition = "status_enum")
     private MemberAccountStatus memberAccountStatus;
 
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(name = "org_member_role", columnDefinition = "org_member_role_enum")
-    private OrgMemberRole orgMemberRole;
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "org_role_id", nullable = false)
+    private Role role;
 
     @CreationTimestamp
     @Column(name = "created_at")
