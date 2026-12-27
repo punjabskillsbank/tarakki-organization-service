@@ -4,7 +4,9 @@ import com.tarakki.common.entity.Organization;
 import com.tarakki.common.entity.Role;
 import com.tarakki.organization.client.MemberClient;
 import com.tarakki.organization.dto.OrganizationDTO;
+import com.tarakki.organization.dto.UserOrganizationDTO;
 import com.tarakki.organization.entity.OrgMember;
+import com.tarakki.organization.enums.MemberAccountStatus;
 import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.organization.exceptionhandling.OwnerIdNotFoundException;
 import com.tarakki.organization.repository.OrganizationRepository;
@@ -26,7 +28,9 @@ import com.tarakki.common.dto.MemberDTO;
 import com.tarakki.organization.dto.OrgMemberDTO;
 import org.springframework.web.client.RestClientException;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -232,5 +236,75 @@ public class OrganizationServiceImplTest {
 
         assertFalse(result);
         verify(organizationRepository).existsMemberInOrganization(orgId, ownerId);
+    }
+
+    @Test
+    void getMyOrganizations_shouldReturnActiveAndPendingMembershipsExcludingRejectedAndIncludeOwnedOrgs() {
+        Long memberOrgId = 2L;
+        Long pendingOrgId = 3L;
+        Long rejectedOrgId = 4L;
+        Long ownedOnlyOrgId = 5L;
+
+        Organization memberOrg = OrganizationTestDataFactory.createOrganizationEntity(memberOrgId, UUID.randomUUID());
+        memberOrg.setOrgName("Member Org");
+        Organization pendingOrg = OrganizationTestDataFactory.createOrganizationEntity(pendingOrgId, UUID.randomUUID());
+        pendingOrg.setOrgName("Pending Org");
+        Organization ownedOnlyOrg = OrganizationTestDataFactory.createOrganizationEntity(ownedOnlyOrgId, ownerId);
+        ownedOnlyOrg.setOrgName("Owned Only Org");
+
+        OrgMember acceptedMember = OrgMember.builder()
+                .orgMemberId(10L)
+                .orgId(memberOrgId)
+                .memberId(ownerId)
+                .memberAccountStatus(MemberAccountStatus.ACCEPTED)
+                .role(OrgMemberTestDataFactory.createRole(OrgMemberRole.ORG_ADMIN))
+                .build();
+        OrgMember pendingMember = OrgMember.builder()
+                .orgMemberId(11L)
+                .orgId(pendingOrgId)
+                .memberId(ownerId)
+                .memberAccountStatus(MemberAccountStatus.PENDING)
+                .role(OrgMemberTestDataFactory.createRole(OrgMemberRole.ORG_MEMBER))
+                .build();
+        OrgMember rejectedMember = OrgMember.builder()
+                .orgMemberId(12L)
+                .orgId(rejectedOrgId)
+                .memberId(ownerId)
+                .memberAccountStatus(MemberAccountStatus.REJECTED)
+                .role(OrgMemberTestDataFactory.createRole(OrgMemberRole.ORG_MEMBER))
+                .build();
+
+        when(orgMemberRepository.findByMemberId(ownerId))
+                .thenReturn(List.of(acceptedMember, pendingMember, rejectedMember));
+        when(organizationRepository.findByOwnerId(ownerId))
+                .thenReturn(List.of(ownedOnlyOrg));
+        when(organizationRepository.findAllById(Set.of(memberOrgId, pendingOrgId)))
+                .thenReturn(List.of(memberOrg, pendingOrg));
+
+        List<UserOrganizationDTO> result = organizationService.getMyOrganizations(ownerId);
+
+        assertEquals(3, result.size());
+        assertEquals(memberOrgId, result.get(0).getOrgId());
+        assertEquals("Member Org", result.get(0).getOrgName());
+        assertEquals(OrgMemberRole.ORG_ADMIN, result.get(0).getOrgMemberRole());
+        assertEquals(MemberAccountStatus.ACCEPTED, result.get(0).getMemberAccountStatus());
+
+        assertEquals(pendingOrgId, result.get(1).getOrgId());
+        assertEquals(MemberAccountStatus.PENDING, result.get(1).getMemberAccountStatus());
+
+        assertEquals(ownedOnlyOrgId, result.get(2).getOrgId());
+        assertEquals("Owned Only Org", result.get(2).getOrgName());
+        assertEquals(OrgMemberRole.ORG_OWNER, result.get(2).getOrgMemberRole());
+        assertEquals(MemberAccountStatus.ACCEPTED, result.get(2).getMemberAccountStatus());
+    }
+
+    @Test
+    void getMyOrganizations_shouldReturnEmptyListWhenNoMembershipsOrOwnedOrgs() {
+        when(orgMemberRepository.findByMemberId(ownerId)).thenReturn(List.of());
+        when(organizationRepository.findByOwnerId(ownerId)).thenReturn(List.of());
+
+        List<UserOrganizationDTO> result = organizationService.getMyOrganizations(ownerId);
+
+        assertTrue(result.isEmpty());
     }
 }

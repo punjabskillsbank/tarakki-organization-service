@@ -1,6 +1,8 @@
 package com.tarakki.organization.controller;
 
+import com.tarakki.common.security.CurrentMember;
 import com.tarakki.organization.dto.OrganizationDTO;
+import com.tarakki.organization.dto.UserOrganizationDTO;
 import com.tarakki.organization.enums.OrgPermission;
 import com.tarakki.organization.service.OrganizationService;
 import jakarta.validation.Valid;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 import com.tarakki.common.audit.annotation.Auditable;
@@ -34,6 +37,13 @@ public class OrganizationController {
     public ResponseEntity<OrganizationDTO> createOrganization(@Valid @RequestBody OrganizationDTO organizationRequest) {
         OrganizationDTO savedOrganization = organizationService.createOrganization(organizationRequest);
         return new ResponseEntity<>(savedOrganization, HttpStatus.CREATED);
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<List<UserOrganizationDTO>> getMyOrganizations() {
+        UUID memberId = CurrentMember.require();
+        List<UserOrganizationDTO> organizations = organizationService.getMyOrganizations(memberId);
+        return new ResponseEntity<>(organizations, HttpStatus.OK);
     }
 
     @PreAuthorize("@access.hasOrgPermission(#organizationId, '" + OrgPermission.Names.CAN_READ_ORGANIZATION + "')")
