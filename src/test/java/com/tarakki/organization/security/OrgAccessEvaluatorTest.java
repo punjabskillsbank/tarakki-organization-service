@@ -101,7 +101,7 @@ class OrgAccessEvaluatorTest {
     }
 
     @Test
-    void canCreateOrganization_shouldAllowOwnerWithCreatePermissionAndDenyUnassociatedMember() {
+    void canCreateOrganization_shouldAllowOwnerAndNewUnassociatedMember() {
         Role ownerRole = roleWithPermissions(OrgMemberRole.ORG_OWNER, OrgPermission.Names.CAN_CREATE_ORGANIZATION);
 
         when(organizationRepository.existsByOwnerId(memberId)).thenReturn(true);
@@ -113,6 +113,19 @@ class OrgAccessEvaluatorTest {
         when(organizationRepository.existsByOwnerId(memberId)).thenReturn(false);
         when(orgMemberRepository.findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED))
                 .thenReturn(List.of());
+
+        assertTrue(accessEvaluator.canCreateOrganization());
+    }
+
+    @Test
+    void canCreateOrganization_shouldDenyExistingOrgMemberWithoutCreatePermission() {
+        Role memberRole = roleWithPermissions(OrgMemberRole.ORG_MEMBER, OrgPermission.Names.CAN_READ_ORGANIZATION);
+
+        when(organizationRepository.existsByOwnerId(memberId)).thenReturn(false);
+        when(orgMemberRepository.findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED))
+                .thenReturn(List.of(OrgMember.builder().orgId(orgA).memberId(memberId).role(memberRole).build()));
+        when(roleRepository.findWithPermissionsByRoleName(OrgMemberRole.ORG_MEMBER.name()))
+                .thenReturn(Optional.of(memberRole));
 
         assertFalse(accessEvaluator.canCreateOrganization());
     }
