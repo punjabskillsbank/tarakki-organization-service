@@ -1,21 +1,29 @@
 package com.tarakki.organization.controller;
 
 import com.tarakki.organization.dto.OrganizationDTO;
+import com.tarakki.organization.dto.UserOrganizationDTO;
+import com.tarakki.organization.enums.MemberAccountStatus;
+import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.organization.exceptionhandling.OwnerIdNotFoundException;
 import com.tarakki.organization.service.AdminOrganizationService;
 import com.tarakki.organization.service.OrganizationService;
 import com.tarakki.organization.test_utils.factory.OrganizationTestDataFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -289,5 +297,52 @@ public class OrganizationControllerTest {
                         .with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(MockMvcResultMatchers.content().string("false"));
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void shouldReturnMyOrganizationsForAuthenticatedMember() throws Exception {
+        UserOrganizationDTO membership = UserOrganizationDTO.builder()
+                .orgId(orgId)
+                .orgName(output.getOrgName())
+                .orgMemberId(101L)
+                .orgMemberRole(OrgMemberRole.ORG_OWNER)
+                .memberAccountStatus(MemberAccountStatus.ACCEPTED)
+                .build();
+
+        when(organizationService.getMyOrganizations(ownerId)).thenReturn(List.of(membership));
+        setAuthenticatedMember(ownerId);
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/organizations/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].orgId").value(orgId))
+                .andExpect(jsonPath("$[0].orgName").value(output.getOrgName()))
+                .andExpect(jsonPath("$[0].orgMemberId").value(101L))
+                .andExpect(jsonPath("$[0].orgMemberRole").value("ORG_OWNER"))
+                .andExpect(jsonPath("$[0].memberAccountStatus").value("ACCEPTED"));
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenMemberHasNoOrganizations() throws Exception {
+        when(organizationService.getMyOrganizations(ownerId)).thenReturn(List.of());
+        setAuthenticatedMember(ownerId);
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/organizations/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    private void setAuthenticatedMember(UUID memberId) {
+        Jwt token = Jwt.withTokenValue("token")
+                .header("alg", "HS256")
+                .subject(memberId.toString())
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new JwtAuthenticationToken(token, List.of(), memberId.toString()));
     }
 }

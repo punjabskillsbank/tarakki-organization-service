@@ -1,6 +1,7 @@
 package com.tarakki.organization.serviceimpl;
 
 import com.tarakki.organization.dto.OrgMemberDTO;
+import com.tarakki.organization.dto.UserOrganizationDTO;
 import com.tarakki.organization.enums.MemberAccountStatus;
 import com.tarakki.organization.enums.OrgMemberRole;
 import com.tarakki.common.entity.Organization;
@@ -22,6 +23,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -77,6 +84,70 @@ public class OrganizationServiceImpl implements OrganizationService {
             throw new MemberNotInOrganizationException(memberId, organizationId);
         }
         return mapper.map(organization, OrganizationDTO.class);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserOrganizationDTO> getMyOrganizations(UUID memberId) {
+        List<OrgMember> memberships = orgMemberRepository.findByMemberId(memberId);
+        List<Organization> ownedOrganizations = organizationRepository.findByOwnerId(memberId);
+
+        Map<Long, Organization> organizationsById = new HashMap<>();
+        for (Organization owned : ownedOrganizations) {
+            organizationsById.put(owned.getOrgId(), owned);
+        }
+
+        Set<Long> missingOrgIds = new HashSet<>();
+        for (OrgMember membership : memberships) {
+            if (membership.getMemberAccountStatus() != MemberAccountStatus.REJECTED
+                    && !organizationsById.containsKey(membership.getOrgId())) {
+                missingOrgIds.add(membership.getOrgId());
+            }
+        }
+
+        if (!missingOrgIds.isEmpty()) {
+            organizationRepository.findAllById(missingOrgIds)
+                    .forEach(org -> organizationsById.put(org.getOrgId(), org));
+        }
+
+        List<UserOrganizationDTO> result = new ArrayList<>();
+        Set<Long> includedOrgIds = new HashSet<>();
+
+        for (OrgMember membership : memberships) {
+            if (membership.getMemberAccountStatus() == MemberAccountStatus.REJECTED) {
+                continue;
+            }
+            Organization org = organizationsById.get(membership.getOrgId());
+            boolean isOwner = org != null && memberId.equals(org.getOwnerId());
+            OrgMemberRole role = isOwner
+                    ? OrgMemberRole.ORG_OWNER
+                    : membership.getRole() != null
+                        ? OrgMemberRole.valueOf(membership.getRole().getRoleName())
+                        : null;
+
+            result.add(UserOrganizationDTO.builder()
+                    .orgId(membership.getOrgId())
+                    .orgName(org != null ? org.getOrgName() : "")
+                    .orgMemberId(membership.getOrgMemberId())
+                    .orgMemberRole(role)
+                    .memberAccountStatus(membership.getMemberAccountStatus())
+                    .createdAt(membership.getCreatedAt())
+                    .build());
+            includedOrgIds.add(membership.getOrgId());
+        }
+
+        for (Organization owned : ownedOrganizations) {
+            if (!includedOrgIds.contains(owned.getOrgId())) {
+                result.add(UserOrganizationDTO.builder()
+                        .orgId(owned.getOrgId())
+                        .orgName(owned.getOrgName())
+                        .orgMemberRole(OrgMemberRole.ORG_OWNER)
+                        .memberAccountStatus(MemberAccountStatus.ACCEPTED)
+                        .build());
+            }
+        }
+
+        return result;
     }
 
     @Override
