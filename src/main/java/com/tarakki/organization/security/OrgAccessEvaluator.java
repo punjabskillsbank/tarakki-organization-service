@@ -50,13 +50,20 @@ public class OrgAccessEvaluator {
         }
 
         UUID memberId = CurrentMember.require();
-        if (organizationRepository.existsByOwnerId(memberId)
+        boolean ownsAnyOrg = organizationRepository.existsByOwnerId(memberId);
+        if (ownsAnyOrg
                 && roleHasPermission(OrgMemberRole.ORG_OWNER.name(), permissionName)) {
             return true;
         }
 
         List<OrgMember> memberships = orgMemberRepository
                 .findByMemberIdAndMemberAccountStatus(memberId, MemberAccountStatus.ACCEPTED);
+
+        // Allow newly authenticated users with no organization yet to create their first org
+        // (OrganizationServiceImpl assigns them ORG_OWNER on the created organization).
+        if (!ownsAnyOrg && memberships.isEmpty()) {
+            return true;
+        }
 
         return memberships.stream()
                 .map(OrgMember::getRole)
